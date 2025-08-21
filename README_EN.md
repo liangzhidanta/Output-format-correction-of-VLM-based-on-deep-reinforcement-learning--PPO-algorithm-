@@ -102,12 +102,189 @@ On test dataset:
 - PyTorch
 - NumPy
 
-## Future Improvements
+## Optimization Directions and Extensions
 
-1. **Larger training dataset** for better generalization
-2. **Enhanced reward function** with more sophisticated scoring
-3. **Advanced model architectures** like Transformers
-4. **Support for other formats** such as XML, YAML
+This section details the optimization directions, model improvement suggestions, dataset expansion methods, and format generalization strategies for the current prototype system.
+
+### Current System Architecture Review
+
+#### Actor Network (Policy Network)
+- **Current Implementation**: LSTM-based sequence-to-sequence model
+- **Input**: Character-level index sequence (malformed JSON)
+- **Output**: Character-level probability distribution (corrected JSON)
+- **Architecture**: Embedding layer → LSTM layer → Linear output layer
+
+#### Critic Network (Value Network)
+- **Current Implementation**: Independent LSTM network
+- **Input**: Character-level index sequence
+- **Output**: State value estimation
+- **Architecture**: Embedding layer → LSTM layer → Linear output layer
+
+#### Discriminator/Evaluator
+- **Current Implementation**: Rule-based scorer (RuleScorer)
+- **Function**: Provides reward signals
+- **Evaluation Dimensions**:
+  - Format correctness (+10 points/-5 points)
+  - Semantic preservation (0-5 points)
+  - Modification penalty (-0.1×character count)
+
+### Optimization Directions
+
+#### 1. Actor Network Optimization
+
+##### a) Transformer Architecture Replacement for LSTM
+**Advantages**:
+- Stronger long-range dependency modeling
+- Parallelized training for faster training speed
+- Superior performance in sequence generation tasks
+
+**Implementation Suggestion**:
+```python
+class TransformerActor(nn.Module):
+    def __init__(self, vocab_size, d_model=512, nhead=8, num_layers=6):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, d_model)
+        encoder_layer = nn.TransformerEncoderLayer(d_model, nhead)
+        self.transformer = nn.TransformerEncoder(encoder_layer, num_layers)
+        self.output_projection = nn.Linear(d_model, vocab_size)
+```
+
+##### b) Fine-tuning Pre-trained Language Models
+**Advantages**:
+- Leverage large-scale pre-trained knowledge
+- Better language understanding capabilities
+- Reduced training data requirements
+
+**Implementation Suggestion**:
+- Use BERT, GPT, or T5 as base models
+- Freeze some layers, fine-tune only the output layer
+- Adapt for sequence-to-sequence tasks
+
+##### c) Multi-task Learning
+**Advantages**:
+- Learn multiple format corrections simultaneously
+- Improved model generalization
+- Better feature representation
+
+**Implementation Suggestion**:
+- Shared encoder with different decoders
+- Combined multi-task loss function
+
+#### 2. Critic Network Optimization
+
+##### a) More Complex Value Function Estimation
+**Improvement Points**:
+- Current implementation uses LSTM only; attention mechanisms can be added
+- Consider historical reward information
+- Multi-scale value evaluation
+
+##### b) Double Critic Network
+**Advantages**:
+- Reduced value function overestimation
+- Improved training stability
+- More accurate value evaluation
+
+#### 3. Discriminator/Evaluator Optimization
+
+##### a) Neural Network Discriminator Replacement for Rule Scorer
+**Advantages**:
+- More complex evaluation criteria
+- Learnable evaluation function
+- Better reward signals
+
+**Implementation Suggestion**:
+```python
+class NeuralScorer(nn.Module):
+    def __init__(self, vocab_size, hidden_size=256):
+        super().__init__()
+        self.encoder = nn.LSTM(vocab_size, hidden_size, batch_first=True)
+        self.classifier = nn.Sequential(
+            nn.Linear(hidden_size, 128),
+            nn.ReLU(),
+            nn.Linear(128, 3)  # Format correctness, semantic preservation, modification degree
+        )
+```
+
+##### b) Multi-dimensional Reward Design
+**Improvement Points**:
+- Format syntax correctness
+- Semantic consistency evaluation
+- Structural integrity checks
+- User preference modeling
+
+### 4. Training Strategy Optimization
+
+#### a) Curriculum Learning
+**Concept**: Start training with simple examples and gradually increase difficulty
+**Advantages**: 
+- Easier initial learning
+- Faster convergence
+- Better handling of complex cases
+
+#### b) Hindsight Experience Replay (HER)
+**Concept**: Re-evaluate failed attempts from different perspectives
+**Advantages**:
+- More efficient use of training data
+- Better generalization to new scenarios
+
+#### c) Self-imitation Learning
+**Concept**: Learn from successful correction examples during training
+**Advantages**:
+- Reinforce good behaviors
+- Improve convergence speed
+
+### 5. Dataset Expansion
+
+#### a) Synthetic Data Generation
+**Methods**:
+- Template-based generation
+- Grammar rule-based generation
+- Perturbation of correct examples
+
+#### b) Real-world Data Collection
+**Sources**:
+- Public datasets with malformed JSON
+- Real-world VLM outputs
+- User-generated content
+
+#### c) Active Learning
+**Concept**: Selectively label data that the model is uncertain about
+**Advantages**:
+- Reduced labeling costs
+- More effective dataset expansion
+
+### 6. Format Generalization
+
+#### a) Multi-format Support
+**Target Formats**:
+- XML
+- YAML
+- CSV
+- Custom domain-specific formats
+
+**Implementation**:
+- Format-specific encoders/decoders
+- Universal format validator
+
+#### b) Format-Agnostic Correction
+**Concept**: Learn general format correction rules that apply to multiple formats
+**Approach**:
+- Abstract syntax tree (AST) based processing
+- Universal grammar validation
+
+### 7. Deployment and Application
+
+#### a) Real-time Correction
+**Requirements**:
+- Low-latency inference
+- Model optimization (quantization, pruning)
+- Edge deployment support
+
+#### b) Integration with VLMs
+**Approach**:
+- Pipeline integration
+- End-to-end training
+- Feedback loop for continuous improvement
 
 ## License
 
