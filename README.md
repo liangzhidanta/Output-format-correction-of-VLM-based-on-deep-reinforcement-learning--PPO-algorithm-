@@ -1,114 +1,117 @@
-# Format Correction using Reinforcement Learning (Prototype)
+# 使用强化学习的格式修正（原型）
 
-A prototype implementation of using Proximal Policy Optimization (PPO) reinforcement learning to correct JSON format outputs from Vision-Language Models (VLMs) after fine-tuning.
+基于深度强化学习(PPO算法)的VLM输出格式修正系统，专门用于解决VLM微调后JSON格式遵循能力减弱的问题。
 
-## Overview
+## 项目概述
 
-This project addresses the common issue where Vision-Language Models (VLMs) lose their ability to follow specific output formats (like JSON) after fine-tuning. The solution uses reinforcement learning to train a neural network that can take VLM outputs and correct their format while preserving semantic meaning.
+本系统使用强化学习训练一个神经网络模型，该模型能够接收VLM生成的不规范JSON输出，并将其修正为格式正确的JSON。系统采用两阶段训练策略：
+1. **监督学习预训练**：让模型掌握基本的JSON格式转换规则
+2. **PPO强化学习微调**：进一步优化模型的格式修正能力
 
-## Key Features
+## 核心组件
 
-- **Two-stage training approach**:
-  1. Supervised learning pre-training to learn basic format conversion rules
-  2. PPO reinforcement learning fine-tuning for advanced correction capabilities
-- **Actor-Critic architecture** with LSTM-based sequence-to-sequence model
-- **Rule-based scorer** providing reward signals for the RL training
-- **Character-level processing** supporting arbitrary length text inputs
+### 1. data_processor.py - 数据处理器
+处理文本与张量之间的转换：
+- `text_to_indices()`: 将文本转换为索引序列
+- `indices_to_text()`: 将索引序列转换为文本
+- `batch_texts_to_tensor()`: 批量处理文本数据
+- 构建字符级词汇表(112个字符)
 
-## Model Architecture
+### 2. rule_scorer.py - 规则打分器
+评估修正后文本的质量，提供强化学习的奖励信号：
+- `is_valid_json()`: 检查JSON格式是否正确
+- `score()`: 综合评分(格式正确性+语义保持度-修改惩罚)
+- `_calculate_semantic_similarity()`: 计算语义相似度
 
-The system uses an Actor-Critic neural network:
+### 3. supervised_pretrain.py - 监督学习预训练器
+使用标注数据预训练模型：
+- `train_step()`: 执行监督学习训练步骤
+- `pretrain()`: 完整预训练流程
+- 保存预训练模型供后续RL训练使用
 
-- **Actor (Policy Network)**: Generates format correction actions
-- **Critic (Value Network)**: Evaluates state values for PPO training
-- **Shared Components**:
-  - Character embedding layer (128 dimensions)
-  - Dual LSTM layers (256 hidden units each)
-  - Output projection layers
+### 4. final_format_fixer.py - 最终格式修正器
+使用训练好的模型进行推理：
+- `fix_format()`: 修正单个文本的格式
+- `fix_and_evaluate()`: 修正并评估结果
+- 支持演示模式和交互模式
 
-## Training Process
+## 模型架构
 
-### Stage 1: Supervised Pre-training
+采用Actor-Critic架构：
+- **Actor网络**: 生成格式修正动作
+- **Critic网络**: 评估状态价值
+- 基于LSTM的序列到序列模型
+- 字符级处理，支持任意长度文本
+
+## 训练流程
+
+### 阶段一：监督学习预训练
 ```bash
 python supervised_pretrain.py
 ```
-- Uses paired incorrect/correct JSON examples
-- Optimizes with cross-entropy loss
-- Achieves 100% accuracy on training data
+- 使用配对的不规范/规范JSON数据
+- 通过交叉熵损失优化模型参数
+- 使模型掌握基本的格式转换能力
 
-### Stage 2: PPO Reinforcement Learning
-- Uses rule scorer for reward signals
-- PPO algorithm updates network parameters
-- Balances format correctness, semantic preservation, and minimal changes
+### 阶段二：PPO强化学习微调
+(在supervised_pretrain.py中实现)
+- 使用规则打分器提供奖励信号
+- PPO算法更新网络参数
+- 提升模型在复杂情况下的修正能力
 
-## Usage
+## 使用方法
 
-### Pre-train the model
+### 1. 预训练模型
 ```bash
 python supervised_pretrain.py
 ```
 
-### Demonstration of format correction
+### 2. 格式修正演示
 ```bash
 python final_format_fixer.py --mode demo
 ```
 
-### Interactive format correction
+### 3. 交互式格式修正
 ```bash
 python final_format_fixer.py --mode interactive
 ```
 
-## Format Correction Capabilities
+## 修正能力
 
-The model can handle various common JSON format errors:
+模型能够处理多种常见的JSON格式错误：
 
-1. **Missing quotes**:
-   - Input: `{name: Alice, age: 30}`
-   - Output: `{"name": "Alice", "age": 30}`
+1. **缺失引号**:
+   - 输入: `{name: Alice, age: 30}`
+   - 输出: `{"name": "Alice", "age": 30}`
 
-2. **Missing commas**:
-   - Input: `{"a": 1 "b": 2}`
-   - Output: `{"a": 1, "b": 2}`
+2. **缺失逗号**:
+   - 输入: `{"a": 1 "b": 2}`
+   - 输出: `{"a": 1, "b": 2}`
 
-3. **Bracket mismatches**: Automatically detected and fixed
+3. **括号不匹配**: 自动检测并修复
 
-4. **Code block markers**: Automatically removes ```json``` markers
+4. **代码块标记**: 自动移除```json```等标记
 
-## Performance Metrics
+## 性能指标
 
-On test dataset:
-- Pre-training accuracy: 100%
-- Best PPO training success rate: 100%
-- Final test success rate: 50%
+在测试数据集上：
+- 预训练准确率: 100%
+- PPO训练最佳成功率: 100%
+- 最终测试成功率: 50%
 
-## Project Structure
+## 文件说明
 
-```
-.
-├── best_rl_model.pth         # Best reinforcement learning model weights
-├── data_processor.py         # Data processing module
-├── final_format_fixer.py     # Final format corrector
-├── final_rl_model.pth        # Final reinforcement learning model weights
-├── pretrained_model.pth      # Pre-trained model weights
-├── README.md                 # This file
-├── rule_scorer.py            # Rule-based scorer
-├── supervised_pretrain.py    # Supervised learning pre-trainer
-└── test_model_performance.py # Model performance testing script
-```
+- `data_processor.py`: 数据处理模块
+- `rule_scorer.py`: 规则打分器
+- `supervised_pretrain.py`: 监督学习预训练器
+- `final_format_fixer.py`: 最终格式修正器
+- `pretrained_model.pth`: 预训练模型权重
+- `best_rl_model.pth`: 最佳强化学习模型
+- `final_rl_model.pth`: 最终强化学习模型
 
-## Requirements
+## 扩展建议
 
-- Python 3.6+
-- PyTorch
-- NumPy
-
-## Future Improvements
-
-1. **Larger training dataset** for better generalization
-2. **Enhanced reward function** with more sophisticated scoring
-3. **Advanced model architectures** like Transformers
-4. **Support for other formats** such as XML, YAML
-
-## License
-
-This project is released under the MIT License.
+1. **增加训练数据**: 使用更大规模的数据集
+2. **优化奖励函数**: 设计更精细的奖励机制
+3. **改进模型架构**: 使用Transformer等更强大架构
+4. **支持更多格式**: 扩展到XML、YAML等其他格式
